@@ -4,9 +4,10 @@ import { Activity } from '../models/Activity';
 import { Comment } from '../models/Comment';
 import { AppError } from '../middleware/errorHandler';
 import { CreateTaskInput, UpdateTaskInput } from '../validators/task.validator';
+import { canAdminProject, isSuperAdminRole } from '../utils/permissions';
 
 export class TaskService {
-  async createTask(userId: string, data: CreateTaskInput) {
+  async createTask(userId: string, userRole: string, data: CreateTaskInput) {
     // Verify project exists and user has access
     const project = await Project.findById(data.project);
 
@@ -17,7 +18,7 @@ export class TaskService {
     const isMember = project.members.some((m) => m.toString() === userId);
     const isOwner = project.owner.toString() === userId;
 
-    if (!isOwner && !isMember) {
+    if (!isOwner && !isMember && !isSuperAdminRole(userRole)) {
       throw new AppError('Access denied', 403);
     }
 
@@ -51,11 +52,13 @@ export class TaskService {
     // Build query based on user role
     let projectIds: any[] = [];
 
-    if (userRole === 'admin') {
-      const projects = await Project.find({ owner: userId });
+    if (isSuperAdminRole(userRole)) {
+      const projects = await Project.find({});
       projectIds = projects.map((p) => p._id);
     } else {
-      const projects = await Project.find({ members: userId });
+      const projects = await Project.find({
+        $or: [{ owner: userId }, { members: userId }],
+      });
       projectIds = projects.map((p) => p._id);
     }
 
@@ -138,12 +141,12 @@ export class TaskService {
     const isOwner = project.owner.toString() === userId;
     const isAssignee = task.assignedTo?.toString() === userId;
 
-    if (!isOwner && !isMember && !isAssignee) {
+    if (!isOwner && !isMember && !isAssignee && !isSuperAdminRole(userRole)) {
       throw new AppError('Access denied', 403);
     }
 
-    // Members can only update status and description of their own tasks
-    if (userRole === 'member' && !isOwner) {
+    // Regular project members (non-owner, non-project-admin, non-super-admin) can only update status and description
+    if (!canAdminProject(project, userId, userRole)) {
       const allowedFields = ['status', 'description'];
       const attemptedFields = Object.keys(data);
       const hasUnallowedFields = attemptedFields.some(
@@ -151,7 +154,7 @@ export class TaskService {
       );
 
       if (hasUnallowedFields) {
-        throw new AppError('Members can only update status and description', 403);
+        throw new AppError('Project members can only update status and description', 403);
       }
     }
 
@@ -197,13 +200,12 @@ export class TaskService {
       throw new AppError('Task not found', 404);
     }
 
-    // Check authorization - only owner and task creator can delete
+    // Check authorization - owner, project admin, super admin, or task creator can delete
     const project = task.project as any;
-    const isOwner = project.owner.toString() === userId;
     const isCreator = task.createdBy.toString() === userId;
 
-    if (!isOwner && !isCreator && userRole !== 'admin') {
-      throw new AppError('Only project owner or task creator can delete', 403);
+    if (!isCreator && !canAdminProject(project, userId, userRole)) {
+      throw new AppError('Only project admin, owner, or task creator can delete', 403);
     }
 
     await Comment.deleteMany({ task: taskId });
@@ -230,7 +232,7 @@ export class TaskService {
     const isMember = project.members.some((m) => m.toString() === userId);
     const isOwner = project.owner.toString() === userId;
 
-    if (!isOwner && !isMember) {
+    if (!isOwner && !isMember && !isSuperAdminRole(userRole)) {
       throw new AppError('Access denied', 403);
     }
 

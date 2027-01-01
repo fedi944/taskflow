@@ -33,10 +33,17 @@ export class ProjectService {
     return this.http.delete<ApiResponse<void>>(`${this.baseUrl}/${id}`);
   }
 
-  addMember(projectId: string, userId: string): Observable<ApiResponse<Project>> {
+  addMember(projectId: string, userId: string, role: 'admin' | 'member' = 'member'): Observable<ApiResponse<Project>> {
     return this.http.post<ApiResponse<Project>>(
       `${this.baseUrl}/${projectId}/members`,
-      { userId }
+      { userId, role }
+    );
+  }
+
+  updateMemberRole(projectId: string, userId: string, role: 'admin' | 'member'): Observable<ApiResponse<Project>> {
+    return this.http.patch<ApiResponse<Project>>(
+      `${this.baseUrl}/${projectId}/members/${userId}/role`,
+      { role }
     );
   }
 

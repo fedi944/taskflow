@@ -1,4 +1,14 @@
-export type UserRole = 'admin' | 'member';
+export type UserRole = 'super_admin' | 'admin' | 'member';
+export type ProjectMemberRoleType = 'owner' | 'admin' | 'member';
+
+export function isSuperAdminRole(role?: string): boolean {
+  return role === 'super_admin' || role === 'admin';
+}
+
+export function formatGlobalRole(role?: string): string {
+  if (role === 'super_admin' || role === 'admin') return 'Super Admin';
+  return 'Member';
+}
 
 export interface User {
   _id?: string;

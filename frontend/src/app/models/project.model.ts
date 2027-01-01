@@ -1,6 +1,11 @@
-import { User } from './user.model';
+import { User, ProjectMemberRoleType } from './user.model';
 
 export type ProjectStatus = 'active' | 'completed' | 'on-hold' | 'archived';
+
+export interface ProjectMemberRole {
+  user: string | User;
+  role: 'admin' | 'member';
+}
 
 export interface Project {
   _id: string;
@@ -8,6 +13,8 @@ export interface Project {
   description: string;
   owner: User;
   members: User[];
+  memberRoles?: ProjectMemberRole[];
+  projectRole?: ProjectMemberRoleType | null;
   status: ProjectStatus;
   startDate: Date;
   deadline: Date;

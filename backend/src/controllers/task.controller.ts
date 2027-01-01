@@ -9,7 +9,7 @@ export class TaskController {
   async createTask(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       const validatedData = createTaskSchema.parse(req.body);
-      const task = await taskService.createTask(req.user!.userId, validatedData);
+      const task = await taskService.createTask(req.user!.userId, req.user!.role, validatedData);
 
       res.status(201).json({
         success: true,

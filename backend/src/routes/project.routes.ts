@@ -13,6 +13,7 @@ router.get('/:id', projectController.getProjectById);
 router.put('/:id', projectController.updateProject);
 router.delete('/:id', projectController.deleteProject);
 router.post('/:id/members', projectController.addMember);
+router.patch('/:id/members/:userId/role', projectController.updateMemberRole);
 router.delete('/:id/members/:userId', projectController.removeMember);
 
 export default router;

@@ -5,7 +5,7 @@ import { TeamService } from '../../core/services/team.service';
 import { ProjectService } from '../../core/services/project.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
-import { UserRole, UserWithStats } from '../../models/user.model';
+import { UserRole, UserWithStats, formatGlobalRole, isSuperAdminRole } from '../../models/user.model';
 import { Project } from '../../models/project.model';
 
 @Component({
@@ -70,7 +70,7 @@ import { Project } from '../../models/project.model';
             class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
           >
             <option value="">All Roles</option>
-            <option value="admin">Admins</option>
+            <option value="super_admin">Super Admins</option>
             <option value="member">Members</option>
           </select>
         </div>
@@ -106,20 +106,20 @@ import { Project } from '../../models/project.model';
 
                     @if (isAdmin() && !isSelf(member)) {
                       <select
-                        [value]="member.role"
+                        [value]="isMemberSuperAdmin(member) ? 'super_admin' : 'member'"
                         (change)="changeRole(member, $any($event.target).value)"
-                        [class]="member.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'"
+                        [class]="isMemberSuperAdmin(member) ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'"
                         class="mt-2.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                       >
                         <option value="member">Member</option>
-                        <option value="admin">Admin</option>
+                        <option value="super_admin">Super Admin</option>
                       </select>
                     } @else {
                       <span
-                        [class]="member.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'"
-                        class="inline-block mt-2.5 text-[11px] font-semibold capitalize px-2.5 py-0.5 rounded-full"
+                        [class]="isMemberSuperAdmin(member) ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'"
+                        class="inline-block mt-2.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
                       >
-                        {{ member.role }}{{ isSelf(member) ? ' (You)' : '' }}
+                        {{ formatRole(member.role) }}{{ isSelf(member) ? ' (You)' : '' }}
                       </span>
                     }
                   </div>
@@ -218,7 +218,7 @@ import { Project } from '../../models/project.model';
                 <label class="block text-sm font-medium text-slate-700 mb-1.5">Role</label>
                 <select formControlName="role" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
                   <option value="member">Member</option>
-                  <option value="admin">Admin</option>
+                  <option value="super_admin">Super Admin</option>
                 </select>
               </div>
             </div>
@@ -317,13 +317,13 @@ export class TeamComponent implements OnInit {
 
   addForm: FormGroup;
 
-  isAdmin = computed(() => this.currentUser()?.role === 'admin');
+  isAdmin = computed(() => isSuperAdminRole(this.currentUser()?.role));
 
   filteredMembers = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();
     const role = this.roleFilter();
     return this.members().filter(m => {
-      const matchesRole = !role || m.role === role;
+      const matchesRole = !role || (role === 'super_admin' ? isSuperAdminRole(m.role) : !isSuperAdminRole(m.role));
       const matchesQ = !q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q);
       return matchesRole && matchesQ;
     });
@@ -365,6 +365,14 @@ export class TeamComponent implements OnInit {
         if (res.success && res.data) this.projects.set(res.data);
       }
     });
+  }
+
+  isMemberSuperAdmin(member: UserWithStats): boolean {
+    return isSuperAdminRole(member.role);
+  }
+
+  formatRole(role: string): string {
+    return formatGlobalRole(role);
   }
 
   isSelf(member: UserWithStats): boolean {
@@ -410,7 +418,7 @@ export class TeamComponent implements OnInit {
     this.teamService.updateMemberRole(id, newRole).subscribe({
       next: () => {
         member.role = newRole;
-        this.toastService.success(`${member.name} is now an ${newRole}`);
+        this.toastService.success(`${member.name} is now ${formatGlobalRole(newRole)}`);
       },
       error: (err) => {
         this.toastService.error(err.error?.error || 'Failed to update role');

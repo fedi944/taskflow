@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { Activity } from '../../models/activity.model';
+import { formatGlobalRole, isSuperAdminRole } from '../../models/user.model';
 
 @Component({
   selector: 'app-navbar',
@@ -116,7 +117,7 @@ import { Activity } from '../../models/activity.model';
             </div>
             <div class="text-left hidden md:block">
               <p class="text-sm font-medium text-slate-900 leading-tight">{{ currentUser()?.name }}</p>
-              <p class="text-[11px] text-slate-500 capitalize leading-tight">{{ currentUser()?.role }}</p>
+              <p class="text-[11px] text-slate-500 leading-tight">{{ roleLabel() }}</p>
             </div>
             <svg class="w-4 h-4 text-slate-400" fill="currentColor" viewBox="0 0 20 20">
               <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
@@ -129,8 +130,8 @@ import { Activity } from '../../models/activity.model';
                 <p class="text-sm font-semibold text-slate-900 truncate">{{ currentUser()?.name }}</p>
                 <p class="text-xs text-slate-500 mt-0.5 truncate">{{ currentUser()?.email }}</p>
                 <span class="inline-block mt-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full"
-                  [class]="currentUser()?.role === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'">
-                  {{ currentUser()?.role }}
+                  [class]="isSuperAdmin() ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'">
+                  {{ roleLabel() }}
                 </span>
               </div>
               <div class="py-1">
@@ -242,6 +243,14 @@ export class NavbarComponent implements OnInit {
       .join('')
       .toUpperCase()
       .slice(0, 2);
+  }
+
+  isSuperAdmin(): boolean {
+    return isSuperAdminRole(this.currentUser()?.role);
+  }
+
+  roleLabel(): string {
+    return formatGlobalRole(this.currentUser()?.role);
   }
 
   logout(): void {

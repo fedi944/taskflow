@@ -24,7 +24,8 @@ export class AuthService {
       name: data.name,
       email: data.email,
       password: data.password,
-      role: data.role || 'member',
+      // Public signup always creates a standard member; super_admin is granted only via seed or another super_admin
+      role: 'member',
     });
 
     const token = this.generateToken(

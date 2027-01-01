@@ -1,6 +1,7 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { formatGlobalRole } from '../../models/user.model';
 
 interface NavItem {
   path: string;
@@ -112,7 +113,7 @@ interface NavItem {
             </div>
             <div class="min-w-0 flex-1">
               <p class="text-xs font-semibold text-slate-900 dark:text-white truncate">{{ currentUser()?.name }}</p>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 capitalize truncate">{{ currentUser()?.role }}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ roleLabel() }}</p>
             </div>
           </div>
         }
@@ -156,6 +157,10 @@ export class SidebarComponent {
 
   toggleSidebar(): void {
     this.isCollapsed.update(v => !v);
+  }
+
+  roleLabel(): string {
+    return formatGlobalRole(this.currentUser()?.role);
   }
 
   getInitials(): string {

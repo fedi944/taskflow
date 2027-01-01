@@ -1,13 +1,14 @@
 import { Project } from '../models/Project';
 import { Task } from '../models/Task';
 import { Activity } from '../models/Activity';
+import { isSuperAdminRole } from '../utils/permissions';
 
 export class DashboardService {
   async getDashboardStats(userId: string, userRole: string) {
     // Get projects based on role
-    const projectQuery = userRole === 'admin' 
-      ? { owner: userId }
-      : { members: userId };
+    const projectQuery = isSuperAdminRole(userRole)
+      ? {}
+      : { $or: [{ owner: userId }, { members: userId }] };
 
     const projects = await Project.find(projectQuery);
     const projectIds = projects.map((p) => p._id);
@@ -44,8 +45,8 @@ export class DashboardService {
     ]);
 
     // Get recent activity
-    const activityQuery = userRole === 'admin'
-      ? { user: userId }
+    const activityQuery = isSuperAdminRole(userRole)
+      ? {}
       : { project: { $in: projectIds } };
 
     const recentActivity = await Activity.find(activityQuery)

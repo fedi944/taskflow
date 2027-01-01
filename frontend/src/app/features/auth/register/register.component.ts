@@ -89,18 +89,6 @@ import { ThemeService } from '../../../core/services/theme.service';
               }
             </div>
 
-            <div>
-              <label for="role" class="block text-sm font-medium text-slate-700 mb-1.5">Role</label>
-              <select
-                id="role"
-                formControlName="role"
-                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-600 transition-all"
-              >
-                <option value="member">Member — Collaborate on assigned projects</option>
-                <option value="admin">Admin — Create & manage projects and teams</option>
-              </select>
-            </div>
-
             @if (errorMessage()) {
               <div class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-sm">
                 {{ errorMessage() }}
@@ -142,8 +130,7 @@ export class RegisterComponent {
     this.registerForm = this.fb.group({
       name: ['', [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
-      role: ['member', [Validators.required]]
+      password: ['', [Validators.required, Validators.minLength(6)]]
     });
   }
 

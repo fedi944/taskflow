@@ -6,6 +6,7 @@ import { ProjectService } from '../../../core/services/project.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Project } from '../../../models/project.model';
+import { isSuperAdminRole } from '../../../models/user.model';
 
 @Component({
   selector: 'app-projects-list',
@@ -46,17 +47,15 @@ import { Project } from '../../../models/project.model';
             <option value="archived">Archived</option>
           </select>
 
-          @if (currentUser()?.role === 'admin') {
-            <button
-              (click)="openCreateModal()"
-              class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-600/20"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-              </svg>
-              New Project
-            </button>
-          }
+          <button
+            (click)="openCreateModal()"
+            class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-600/20"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+            </svg>
+            New Project
+          </button>
         </div>
       </div>
 
@@ -79,7 +78,7 @@ import { Project } from '../../../models/project.model';
           <p class="text-sm text-slate-500 mb-5">
             {{ projects().length === 0 ? 'Create your first project to organize tasks and collaborate.' : 'Try adjusting your search or status filter.' }}
           </p>
-          @if (currentUser()?.role === 'admin' && projects().length === 0) {
+          @if (projects().length === 0) {
             <button
               (click)="openCreateModal()"
               class="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 transition-colors"
@@ -346,7 +345,7 @@ export class ProjectsListComponent implements OnInit {
     const user = this.currentUser();
     if (!user) return false;
     const ownerId = project.owner?._id || project.owner?.id;
-    return user.role === 'admin' || ownerId === user.id;
+    return isSuperAdminRole(user.role) || ownerId === user.id || project.projectRole === 'admin' || project.projectRole === 'owner';
   }
 
   openCreateModal(): void {

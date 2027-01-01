@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Project } from '../../../models/project.model';
 import { Task, TaskStatus } from '../../../models/task.model';
-import { UserWithStats } from '../../../models/user.model';
+import { User, UserWithStats, isSuperAdminRole } from '../../../models/user.model';
 
 @Component({
   selector: 'app-project-detail',
@@ -169,7 +169,7 @@ import { UserWithStats } from '../../../models/user.model';
               </div>
             }
 
-            @if (isOwner()) {
+            @if (canAdmin()) {
               <div class="flex gap-2 mb-4">
                 <select
                   #memberSelect
@@ -191,27 +191,48 @@ import { UserWithStats } from '../../../models/user.model';
 
             <div class="space-y-3">
               @for (member of project()!.members; track member._id || member.id) {
-                <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-3 min-w-0">
                     <div class="w-9 h-9 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
                       {{ getInitials(member.name) }}
                     </div>
                     <div class="min-w-0">
                       <p class="text-sm font-medium text-slate-900 truncate">{{ member.name }}</p>
-                      <p class="text-xs text-slate-500 capitalize truncate">{{ member.role }}</p>
+                      <p class="text-xs text-slate-500 truncate">{{ getMemberRoleLabel(member) }}</p>
                     </div>
                   </div>
-                  @if (isOwner() && (member._id || member.id) !== (project()!.owner?._id || project()!.owner?.id)) {
-                    <button
-                      (click)="removeMember(member._id || member.id)"
-                      class="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
-                      title="Remove member"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                      </svg>
-                    </button>
-                  }
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    @if (canChangeProjectRoles() && !isProjectOwnerMember(member)) {
+                      <select
+                        [value]="getMemberProjectRole(member)"
+                        (change)="changeMemberProjectRole(member, $any($event.target).value)"
+                        [class]="getMemberProjectRole(member) === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'"
+                        class="text-[10px] font-semibold px-2 py-0.5 rounded-full border-0 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      >
+                        <option value="member">Member</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    } @else {
+                      <span
+                        [class]="isProjectOwnerMember(member) || getMemberProjectRole(member) === 'admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'"
+                        class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                      >
+                        {{ getMemberRoleLabel(member) }}
+                      </span>
+                    }
+
+                    @if (canAdmin() && !isProjectOwnerMember(member)) {
+                      <button
+                        (click)="removeMember(member._id || member.id)"
+                        class="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                        title="Remove member"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                      </button>
+                    }
+                  </div>
                 </div>
               }
             </div>
@@ -362,11 +383,56 @@ export class ProjectDetailComponent implements OnInit {
     return (proj.owner?._id || proj.owner?.id) === user.id;
   }
 
+  canChangeProjectRoles(): boolean {
+    return this.isOwner() || isSuperAdminRole(this.currentUser()?.role);
+  }
+
+  canAdmin(): boolean {
+    const proj = this.project();
+    if (!proj) return false;
+    return this.canChangeProjectRoles() || proj.projectRole === 'admin' || proj.projectRole === 'owner';
+  }
+
+  isProjectOwnerMember(member: User): boolean {
+    const proj = this.project();
+    if (!proj) return false;
+    return (member._id || member.id) === (proj.owner?._id || proj.owner?.id);
+  }
+
+  getMemberProjectRole(member: User): 'admin' | 'member' {
+    const proj = this.project();
+    if (!proj) return 'member';
+    const memberId = member._id || member.id;
+    const entry = (proj.memberRoles || []).find((mr) => {
+      const uid = typeof mr.user === 'string' ? mr.user : (mr.user._id || mr.user.id);
+      return uid === memberId;
+    });
+    return entry?.role === 'admin' ? 'admin' : 'member';
+  }
+
+  getMemberRoleLabel(member: User): string {
+    if (this.isProjectOwnerMember(member)) return 'Owner';
+    return this.getMemberProjectRole(member) === 'admin' ? 'Admin' : 'Member';
+  }
+
+  changeMemberProjectRole(member: User, role: 'admin' | 'member'): void {
+    const proj = this.project();
+    if (!proj) return;
+    const memberId = member._id || member.id;
+    this.projectService.updateMemberRole(proj._id, memberId, role).subscribe({
+      next: () => {
+        this.toastService.success(`${member.name} is now Project ${role === 'admin' ? 'Admin' : 'Member'}`);
+        this.loadProject(proj._id);
+      },
+      error: (err) => this.toastService.error(err.error?.error || 'Failed to update project role')
+    });
+  }
+
   canDeleteTask(task: Task): boolean {
     const user = this.currentUser();
     if (!user) return false;
     const creatorId = task.createdBy?._id || task.createdBy?.id;
-    return this.isOwner() || user.role === 'admin' || creatorId === user.id;
+    return this.canAdmin() || creatorId === user.id;
   }
 
   openTaskModal(): void {

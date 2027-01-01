@@ -91,11 +91,32 @@ export class ProjectController {
 
   async addMember(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { userId } = req.body;
+      const { userId, role } = req.body;
       const project = await projectService.addMember(
         req.params.id,
         req.user!.userId,
-        userId
+        req.user!.role,
+        userId,
+        role
+      );
+
+      res.status(200).json({
+        success: true,
+        data: project,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateMemberRole(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const project = await projectService.updateMemberRole(
+        req.params.id,
+        req.user!.userId,
+        req.user!.role,
+        req.params.userId,
+        req.body.role
       );
 
       res.status(200).json({
@@ -112,6 +133,7 @@ export class ProjectController {
       const project = await projectService.removeMember(
         req.params.id,
         req.user!.userId,
+        req.user!.role,
         req.params.userId
       );
 

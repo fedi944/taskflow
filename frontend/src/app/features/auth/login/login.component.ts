@@ -104,29 +104,6 @@ import { ThemeService } from '../../../core/services/theme.service';
             </a>
           </p>
         </div>
-
-        <!-- Quick Demo Sign-In -->
-        <div class="mt-5 bg-white border border-slate-200 rounded-2xl shadow-md shadow-slate-300/40 p-5">
-          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3 text-center">Quick Demo Sign-In</p>
-          <div class="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              (click)="fillDemo('admin@taskflow.com', 'password123')"
-              class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 rounded-xl text-left transition-all"
-            >
-              <span class="block text-xs font-semibold text-slate-800">Admin Demo</span>
-              <span class="block text-[11px] text-slate-500 truncate mt-0.5">admin&#64;taskflow.com</span>
-            </button>
-            <button
-              type="button"
-              (click)="fillDemo('john@taskflow.com', 'password123')"
-              class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 rounded-xl text-left transition-all"
-            >
-              <span class="block text-xs font-semibold text-slate-800">Member Demo</span>
-              <span class="block text-[11px] text-slate-500 truncate mt-0.5">john&#64;taskflow.com</span>
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   `
@@ -147,11 +124,6 @@ export class LoginComponent {
       email: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, Validators.minLength(6)]]
     });
-  }
-
-  fillDemo(email: string, password: string): void {
-    this.loginForm.patchValue({ email, password });
-    this.errorMessage.set('');
   }
 
   onSubmit(): void {

@@ -4,13 +4,24 @@ import { Task } from '../models/Task';
 import { Activity } from '../models/Activity';
 import { AppError } from '../middleware/errorHandler';
 import { CreateProjectInput, UpdateProjectInput } from '../validators/project.validator';
+import { canAdminProject, getUserProjectRole, isSuperAdminRole } from '../utils/permissions';
 
 export class ProjectService {
   async createProject(userId: string, data: CreateProjectInput) {
+    const memberIds = Array.from(
+      new Set([userId, ...(data.members || [])])
+    );
+
+    const memberRoles = memberIds.map((id) => ({
+      user: new mongoose.Types.ObjectId(id),
+      role: id === userId ? 'admin' : 'member',
+    }));
+
     const project = await Project.create({
       ...data,
       owner: userId,
-      members: [userId, ...(data.members || [])],
+      members: memberIds,
+      memberRoles,
     });
 
     await Activity.create({
@@ -24,26 +35,32 @@ export class ProjectService {
   }
 
   async getAllProjects(userId: string, userRole: string) {
-    const query = userRole === 'admin' 
-      ? { $or: [{ owner: userId }, { members: userId }] }
-      : { members: userId };
+    const query = isSuperAdminRole(userRole)
+      ? {}
+      : { $or: [{ owner: userId }, { members: userId }] };
 
     const projects = await Project.find(query)
       .populate('owner', 'name email role avatar')
       .populate('members', 'name email role avatar')
       .sort({ createdAt: -1 });
 
-    // Get task counts for each project
     const projectsWithStats = await Promise.all(
       projects.map(async (project) => {
-        const totalTasks = await Task.countDocuments({ project: project._id });
-        const completedTasks = await Task.countDocuments({
-          project: project._id,
-          status: 'done',
-        });
+        if (!project.inviteCode) {
+          project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+          await project.save();
+        }
+
+        const [totalTasks, completedTasks] = await Promise.all([
+          Task.countDocuments({ project: project._id }),
+          Task.countDocuments({ project: project._id, status: 'done' }),
+        ]);
 
         return {
           ...project.toObject(),
+          projectRole: isSuperAdminRole(userRole)
+            ? getUserProjectRole(project, userId) || 'admin'
+            : getUserProjectRole(project, userId),
           stats: {
             totalTasks,
             completedTasks,
@@ -70,33 +87,21 @@ export class ProjectService {
       await project.save();
     }
 
-    // Check authorization
-    const isMember = project.members.some(
-      (member: any) => member._id.toString() === userId
-    );
-    const isOwner = project.owner._id.toString() === userId;
-
-    if (!isOwner && !isMember) {
+    const projectRole = getUserProjectRole(project, userId);
+    if (!projectRole && !isSuperAdminRole(userRole)) {
       throw new AppError('Access denied', 403);
     }
 
-    // Get task statistics
-    const totalTasks = await Task.countDocuments({ project: projectId });
-    const completedTasks = await Task.countDocuments({
-      project: projectId,
-      status: 'done',
-    });
-    const inProgressTasks = await Task.countDocuments({
-      project: projectId,
-      status: 'in-progress',
-    });
-    const todoTasks = await Task.countDocuments({
-      project: projectId,
-      status: 'todo',
-    });
+    const [totalTasks, completedTasks, inProgressTasks, todoTasks] = await Promise.all([
+      Task.countDocuments({ project: projectId }),
+      Task.countDocuments({ project: projectId, status: 'done' }),
+      Task.countDocuments({ project: projectId, status: 'in-progress' }),
+      Task.countDocuments({ project: projectId, status: 'todo' }),
+    ]);
 
     return {
       ...project.toObject(),
+      projectRole: projectRole || 'admin',
       stats: {
         totalTasks,
         completedTasks,
@@ -119,13 +124,8 @@ export class ProjectService {
       throw new AppError('Project not found', 404);
     }
 
-    if (!project.inviteCode) {
-      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-      await project.save();
-    }
-
-    if (project.owner.toString() !== userId && userRole !== 'admin') {
-      throw new AppError('Only project owner can update', 403);
+    if (!canAdminProject(project, userId, userRole)) {
+      throw new AppError('Only project owner, project admin, or super admin can update', 403);
     }
 
     Object.assign(project, data);
@@ -148,18 +148,11 @@ export class ProjectService {
       throw new AppError('Project not found', 404);
     }
 
-    if (!project.inviteCode) {
-      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-      await project.save();
+    if (project.owner.toString() !== userId && !isSuperAdminRole(userRole)) {
+      throw new AppError('Only project owner or super admin can delete', 403);
     }
 
-    if (project.owner.toString() !== userId && userRole !== 'admin') {
-      throw new AppError('Only project owner can delete', 403);
-    }
-
-    // Delete all associated tasks
     await Task.deleteMany({ project: projectId });
-
     await project.deleteOne();
 
     await Activity.create({
@@ -171,20 +164,21 @@ export class ProjectService {
     return { message: 'Project deleted successfully' };
   }
 
-  async addMember(projectId: string, userId: string, memberId: string) {
+  async addMember(
+    projectId: string,
+    userId: string,
+    userRole: string,
+    memberId: string,
+    role: 'admin' | 'member' = 'member'
+  ) {
     const project = await Project.findById(projectId);
 
     if (!project) {
       throw new AppError('Project not found', 404);
     }
 
-    if (!project.inviteCode) {
-      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-      await project.save();
-    }
-
-    if (project.owner.toString() !== userId) {
-      throw new AppError('Only project owner can add members', 403);
+    if (!canAdminProject(project, userId, userRole)) {
+      throw new AppError('Only project owner, project admin, or super admin can add members', 403);
     }
 
     if (project.members.some((m) => m.toString() === memberId)) {
@@ -192,6 +186,11 @@ export class ProjectService {
     }
 
     project.members.push(new mongoose.Types.ObjectId(memberId));
+    project.memberRoles = project.memberRoles || [];
+    project.memberRoles.push({
+      user: new mongoose.Types.ObjectId(memberId),
+      role: role === 'admin' ? 'admin' : 'member',
+    });
     await project.save();
 
     await Activity.create({
@@ -204,20 +203,65 @@ export class ProjectService {
     return project.populate('owner members', 'name email role avatar');
   }
 
-  async removeMember(projectId: string, userId: string, memberId: string) {
+  async updateMemberRole(
+    projectId: string,
+    userId: string,
+    userRole: string,
+    memberId: string,
+    newRole: 'admin' | 'member'
+  ) {
     const project = await Project.findById(projectId);
 
     if (!project) {
       throw new AppError('Project not found', 404);
     }
 
-    if (!project.inviteCode) {
-      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-      await project.save();
+    if (project.owner.toString() !== userId && !isSuperAdminRole(userRole)) {
+      throw new AppError('Only project owner or super admin can change project roles', 403);
     }
 
-    if (project.owner.toString() !== userId) {
-      throw new AppError('Only project owner can remove members', 403);
+    if (project.owner.toString() === memberId) {
+      throw new AppError('Cannot change the project owner role', 400);
+    }
+
+    if (newRole !== 'admin' && newRole !== 'member') {
+      throw new AppError('Invalid project role', 400);
+    }
+
+    if (!project.members.some((m) => m.toString() === memberId)) {
+      throw new AppError('User is not a member of this project', 404);
+    }
+
+    project.memberRoles = project.memberRoles || [];
+    const existing = project.memberRoles.find((mr) => mr.user.toString() === memberId);
+    if (existing) {
+      existing.role = newRole;
+    } else {
+      project.memberRoles.push({
+        user: new mongoose.Types.ObjectId(memberId),
+        role: newRole,
+      });
+    }
+
+    await project.save();
+
+    return project.populate('owner members', 'name email role avatar');
+  }
+
+  async removeMember(
+    projectId: string,
+    userId: string,
+    userRole: string,
+    memberId: string
+  ) {
+    const project = await Project.findById(projectId);
+
+    if (!project) {
+      throw new AppError('Project not found', 404);
+    }
+
+    if (!canAdminProject(project, userId, userRole)) {
+      throw new AppError('Only project owner, project admin, or super admin can remove members', 403);
     }
 
     if (project.owner.toString() === memberId) {
@@ -225,6 +269,9 @@ export class ProjectService {
     }
 
     project.members = project.members.filter((m) => m.toString() !== memberId);
+    project.memberRoles = (project.memberRoles || []).filter(
+      (mr) => mr.user.toString() !== memberId
+    );
     await project.save();
 
     await Activity.create({

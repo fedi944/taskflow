@@ -9,7 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Task, TaskStatus } from '../../../models/task.model';
 import { Project } from '../../../models/project.model';
-import { UserWithStats } from '../../../models/user.model';
+import { UserWithStats, isSuperAdminRole } from '../../../models/user.model';
 import { Comment } from '../../../models/comment.model';
 
 @Component({
@@ -528,7 +528,10 @@ export class TasksListComponent implements OnInit {
   isMemberRestrictedEdit(): boolean {
     const task = this.editingTask();
     const user = this.currentUser();
-    if (!task || !user || user.role === 'admin') return false;
+    if (!task || !user || isSuperAdminRole(user.role)) return false;
+    const projectId = typeof task.project === 'string' ? task.project : task.project._id;
+    const proj = this.projects().find(p => p._id === projectId);
+    if (proj && (proj.projectRole === 'owner' || proj.projectRole === 'admin')) return false;
     return true;
   }
 
@@ -536,7 +539,14 @@ export class TasksListComponent implements OnInit {
     const user = this.currentUser();
     if (!user) return false;
     const creatorId = task.createdBy?._id || task.createdBy?.id;
-    return user.role === 'admin' || creatorId === user.id;
+    const projectId = typeof task.project === 'string' ? task.project : task.project._id;
+    const proj = this.projects().find(p => p._id === projectId);
+    return (
+      isSuperAdminRole(user.role) ||
+      proj?.projectRole === 'owner' ||
+      proj?.projectRole === 'admin' ||
+      creatorId === user.id
+    );
   }
 
   openCreateModal(): void {

@@ -4,12 +4,13 @@ import { Project } from '../models/Project';
 import { Task } from '../models/Task';
 import { Activity } from '../models/Activity';
 import { AppError } from '../middleware/errorHandler';
+import { isSuperAdminRole } from '../utils/permissions';
 
 export interface AddMemberInput {
   name: string;
   email: string;
   password: string;
-  role?: 'admin' | 'member';
+  role?: 'super_admin' | 'admin' | 'member';
   projectIds?: string[];
 }
 
@@ -60,8 +61,8 @@ export class TeamService {
   }
 
   async addMember(adminId: string, adminRole: string, data: AddMemberInput) {
-    if (adminRole !== 'admin') {
-      throw new AppError('Only admins can add team members', 403);
+    if (!isSuperAdminRole(adminRole)) {
+      throw new AppError('Only super admins can add workspace members', 403);
     }
 
     const email = data.email.trim().toLowerCase();
@@ -103,17 +104,17 @@ export class TeamService {
     targetUserId: string,
     adminId: string,
     adminRole: string,
-    role: 'admin' | 'member'
+    role: 'super_admin' | 'admin' | 'member'
   ) {
-    if (adminRole !== 'admin') {
-      throw new AppError('Only admins can change member roles', 403);
+    if (!isSuperAdminRole(adminRole)) {
+      throw new AppError('Only super admins can change global roles', 403);
     }
 
-    if (role !== 'admin' && role !== 'member') {
+    if (role !== 'super_admin' && role !== 'admin' && role !== 'member') {
       throw new AppError('Invalid role', 400);
     }
 
-    if (targetUserId === adminId && role !== 'admin') {
+    if (targetUserId === adminId && !isSuperAdminRole(role)) {
       throw new AppError('You cannot demote yourself', 400);
     }
 
@@ -131,8 +132,8 @@ export class TeamService {
   }
 
   async removeMember(targetUserId: string, adminId: string, adminRole: string) {
-    if (adminRole !== 'admin') {
-      throw new AppError('Only admins can remove team members', 403);
+    if (!isSuperAdminRole(adminRole)) {
+      throw new AppError('Only super admins can remove team members', 403);
     }
 
     if (targetUserId === adminId) {

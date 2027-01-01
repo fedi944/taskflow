@@ -11,6 +11,7 @@ export interface Project {
   status: ProjectStatus;
   startDate: Date;
   deadline: Date;
+  inviteCode?: string;
   createdAt: Date;
   updatedAt: Date;
   stats?: ProjectStats;

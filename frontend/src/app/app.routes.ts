@@ -4,6 +4,11 @@ import { MainLayoutComponent } from './layout/main-layout/main-layout.component'
 
 export const routes: Routes = [
   {
+    path: 'welcome',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./components/welcome/welcome').then(m => m.Welcome)
+  },
+  {
     path: 'auth',
     canActivate: [guestGuard],
     children: [

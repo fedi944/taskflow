@@ -6,7 +6,7 @@ export interface IUser extends Document {
   name: string;
   email: string;
   password: string;
-  role: 'admin' | 'member';
+  role: 'super_admin' | 'admin' | 'member';
   avatar?: string;
   createdAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -36,7 +36,7 @@ const userSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ['admin', 'member'],
+      enum: ['super_admin', 'admin', 'member'],
       default: 'member',
     },
     avatar: {
@@ -45,6 +45,18 @@ const userSchema = new Schema<IUser>(
   },
   {
     timestamps: true,
+    toJSON: {
+      transform: (_doc: any, ret: any) => {
+        ret.id = ret._id.toString();
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (_doc: any, ret: any) => {
+        ret.id = ret._id.toString();
+        return ret;
+      },
+    },
   }
 );
 
@@ -66,7 +78,6 @@ userSchema.methods.comparePassword = async function (
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Index for faster queries
-userSchema.index({ email: 1 });
+// email already has a unique index from the schema definition
 
 export const User = mongoose.model<IUser>('User', userSchema);

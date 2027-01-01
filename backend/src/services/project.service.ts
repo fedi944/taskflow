@@ -25,7 +25,7 @@ export class ProjectService {
 
   async getAllProjects(userId: string, userRole: string) {
     const query = userRole === 'admin' 
-      ? { owner: userId }
+      ? { $or: [{ owner: userId }, { members: userId }] }
       : { members: userId };
 
     const projects = await Project.find(query)
@@ -63,6 +63,11 @@ export class ProjectService {
 
     if (!project) {
       throw new AppError('Project not found', 404);
+    }
+
+    if (!project.inviteCode) {
+      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      await project.save();
     }
 
     // Check authorization
@@ -114,6 +119,11 @@ export class ProjectService {
       throw new AppError('Project not found', 404);
     }
 
+    if (!project.inviteCode) {
+      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      await project.save();
+    }
+
     if (project.owner.toString() !== userId && userRole !== 'admin') {
       throw new AppError('Only project owner can update', 403);
     }
@@ -136,6 +146,11 @@ export class ProjectService {
 
     if (!project) {
       throw new AppError('Project not found', 404);
+    }
+
+    if (!project.inviteCode) {
+      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      await project.save();
     }
 
     if (project.owner.toString() !== userId && userRole !== 'admin') {
@@ -161,6 +176,11 @@ export class ProjectService {
 
     if (!project) {
       throw new AppError('Project not found', 404);
+    }
+
+    if (!project.inviteCode) {
+      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      await project.save();
     }
 
     if (project.owner.toString() !== userId) {
@@ -189,6 +209,11 @@ export class ProjectService {
 
     if (!project) {
       throw new AppError('Project not found', 404);
+    }
+
+    if (!project.inviteCode) {
+      project.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      await project.save();
     }
 
     if (project.owner.toString() !== userId) {

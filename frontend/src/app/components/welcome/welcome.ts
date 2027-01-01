@@ -1,17 +1,13 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ThemeService } from '../../core/services/theme.service';
 
 @Component({
   selector: 'app-welcome',
-  imports: [],
+  standalone: true,
+  imports: [RouterLink],
   templateUrl: './welcome.html'
 })
 export class Welcome {
-  username = 'Itachi';
-  appName = 'TaskFlow';
-  isDisabled = true;
-  count = 0;
-
-increment() {
-  this.count++;
-}
+  themeService = inject(ThemeService);
 }

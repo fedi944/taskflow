@@ -1,6 +1,7 @@
 export type UserRole = 'admin' | 'member';
 
 export interface User {
+  _id?: string;
   id: string;
   name: string;
   email: string;
@@ -9,7 +10,14 @@ export interface User {
   createdAt: Date;
 }
 
+export interface UserProjectSummary {
+  _id: string;
+  name: string;
+  status: string;
+}
+
 export interface UserWithStats extends User {
+  projects?: UserProjectSummary[];
   stats: {
     assignedTasks: number;
     completedTasks: number;

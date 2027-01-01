@@ -8,11 +8,59 @@ export class TeamController {
   async getAllUsers(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       const users = await teamService.getAllUsers();
+      res.status(200).json({ success: true, data: users });
+    } catch (error) {
+      next(error);
+    }
+  }
 
-      res.status(200).json({
-        success: true,
-        data: users,
-      });
+  async addMember(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const member = await teamService.addMember(
+        req.user!.userId,
+        req.user!.role,
+        req.body
+      );
+      res.status(201).json({ success: true, data: member });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateMemberRole(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const member = await teamService.updateMemberRole(
+        req.params.id,
+        req.user!.userId,
+        req.user!.role,
+        req.body.role
+      );
+      res.status(200).json({ success: true, data: member });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async removeMember(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await teamService.removeMember(
+        req.params.id,
+        req.user!.userId,
+        req.user!.role
+      );
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async joinByCode(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await teamService.joinByCode(
+        req.user!.userId,
+        req.body.code
+      );
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }
@@ -25,11 +73,7 @@ export class TeamController {
         req.user!.userId,
         req.user!.role
       );
-
-      res.status(200).json({
-        success: true,
-        data: members,
-      });
+      res.status(200).json({ success: true, data: members });
     } catch (error) {
       next(error);
     }

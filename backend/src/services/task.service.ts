@@ -1,6 +1,7 @@
 import { Task } from '../models/Task';
 import { Project } from '../models/Project';
 import { Activity } from '../models/Activity';
+import { Comment } from '../models/Comment';
 import { AppError } from '../middleware/errorHandler';
 import { CreateTaskInput, UpdateTaskInput } from '../validators/task.validator';
 
@@ -20,10 +21,16 @@ export class TaskService {
       throw new AppError('Access denied', 403);
     }
 
-    const task = await Task.create({
+    const taskData: any = {
       ...data,
       createdBy: userId,
-    });
+    };
+
+    if (!taskData.assignedTo) {
+      delete taskData.assignedTo;
+    }
+
+    const task = await Task.create(taskData);
 
     await Activity.create({
       user: userId,
@@ -68,6 +75,12 @@ export class TaskService {
     }
 
     if (filters.project) {
+      const hasAccess = projectIds.some(
+        (id) => id.toString() === filters.project.toString()
+      );
+      if (!hasAccess) {
+        return [];
+      }
       query.project = filters.project;
     }
 
@@ -143,22 +156,27 @@ export class TaskService {
     }
 
     const oldStatus = task.status;
-    Object.assign(task, data);
+    const updatePayload: any = { ...data };
+    if (updatePayload.assignedTo === '' || updatePayload.assignedTo === null) {
+      task.assignedTo = undefined;
+      delete updatePayload.assignedTo;
+    }
+    Object.assign(task, updatePayload);
     await task.save();
 
     // Log activity if status changed
     if (data.status && data.status !== oldStatus) {
       await Activity.create({
         user: userId,
-        project: task.project,
+        project: project._id,
         task: task._id,
         action: 'task_status_changed',
-        description: `Changed task status from ${oldStatus} to ${data.status}`,
+        description: `Changed task "${task.title}" status from ${oldStatus} to ${data.status}`,
       });
     } else {
       await Activity.create({
         user: userId,
-        project: task.project,
+        project: project._id,
         task: task._id,
         action: 'task_updated',
         description: `Updated task: ${task.title}`,
@@ -188,11 +206,12 @@ export class TaskService {
       throw new AppError('Only project owner or task creator can delete', 403);
     }
 
+    await Comment.deleteMany({ task: taskId });
     await task.deleteOne();
 
     await Activity.create({
       user: userId,
-      project: task.project,
+      project: project._id,
       action: 'task_deleted',
       description: `Deleted task: ${task.title}`,
     });

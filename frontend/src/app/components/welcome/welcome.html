@@ -1,24 +1,103 @@
-<div class="min-h-screen bg-slate-950 flex items-center justify-center">
-  <div class="text-center">
-    <h1 class="text-5xl font-bold text-white">
-      Welcome to {{ appName }}
-    </h1>
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white relative overflow-hidden flex flex-col transition-colors duration-200">
+  <!-- Subtle dot grid -->
+  <div
+    class="absolute inset-0 opacity-[0.04] dark:opacity-[0.06] pointer-events-none"
+    style="background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 24px 24px;"
+  ></div>
 
-    <p class="mt-4 text-slate-400">
-      Hello {{ username }}!
-    </p>
-  </div>
- <div class="text-center">
-  <p class="text-white text-xl">
-    Clicks: {{ count }}
-  </p>
+  <!-- Top nav -->
+  <header class="relative z-10 max-w-6xl w-full mx-auto px-6 h-20 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-sm">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+      </div>
+      <span class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">TaskFlow</span>
+    </div>
 
-  <button
-    (click)="increment()"
-    class="mt-4 px-6 py-3 bg-blue-600 text-white rounded-lg"
-  >
-    Click me
-  </button>
+    <div class="flex items-center gap-3">
+      <button
+        (click)="themeService.toggle()"
+        class="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
+        [title]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
+        aria-label="Toggle theme"
+      >
+        @if (themeService.isDark()) {
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/>
+          </svg>
+        } @else {
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/>
+          </svg>
+        }
+      </button>
+      <a
+        routerLink="/auth/login"
+        class="px-4 py-2 text-sm font-medium text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white transition-colors"
+      >
+        Sign In
+      </a>
+      <a
+        routerLink="/auth/register"
+        class="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-colors shadow-sm"
+      >
+        Create Account
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <main class="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-6 py-16">
+    <div class="max-w-2xl space-y-6">
+      <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 text-xs font-medium shadow-xs">
+        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+        TaskFlow Workspace
+      </span>
+
+      <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
+        Ship projects faster with clarity and focus.
+      </h1>
+
+      <p class="text-slate-600 dark:text-slate-400 text-base sm:text-lg leading-relaxed max-w-xl mx-auto">
+        Organize tasks, collaborate on Kanban boards, track deadlines, and keep your entire team aligned in one clean workspace.
+      </p>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+        <a
+          routerLink="/auth/login"
+          class="w-full sm:w-auto px-7 py-3 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-colors shadow-sm"
+        >
+          Sign In
+        </a>
+        <a
+          routerLink="/auth/register"
+          class="w-full sm:w-auto px-7 py-3 text-sm font-semibold bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border-slate-700 rounded-xl transition-colors shadow-xs"
+        >
+          Register
+        </a>
+      </div>
+    </div>
+
+    <!-- Stats / highlights -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl w-full mt-14">
+      <div class="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+        <p class="text-2xl font-bold text-slate-900 dark:text-white">4x</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Faster tracking</p>
+      </div>
+      <div class="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+        <p class="text-2xl font-bold text-slate-900 dark:text-white">Live</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Kanban flow</p>
+      </div>
+      <div class="bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+        <p class="text-2xl font-bold text-slate-900 dark:text-white">100%</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Team synced</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="relative z-10 py-6 text-center text-xs text-slate-500">
+    TaskFlow Workspace · Built for modern teams
+  </footer>
 </div>
-</div>
-

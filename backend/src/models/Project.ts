@@ -1,14 +1,21 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+export interface IProjectMemberRole {
+  user: mongoose.Types.ObjectId;
+  role: 'admin' | 'member';
+}
+
 export interface IProject extends Document {
   _id: mongoose.Types.ObjectId;
   name: string;
   description: string;
   owner: mongoose.Types.ObjectId;
   members: mongoose.Types.ObjectId[];
+  memberRoles: IProjectMemberRole[];
   status: 'active' | 'completed' | 'on-hold' | 'archived';
   startDate: Date;
   deadline: Date;
+  inviteCode?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,6 +44,20 @@ const projectSchema = new Schema<IProject>(
         ref: 'User',
       },
     ],
+    memberRoles: [
+      {
+        user: {
+          type: Schema.Types.ObjectId,
+          ref: 'User',
+          required: true,
+        },
+        role: {
+          type: String,
+          enum: ['admin', 'member'],
+          default: 'member',
+        },
+      },
+    ],
     status: {
       type: String,
       enum: ['active', 'completed', 'on-hold', 'archived'],
@@ -56,11 +77,25 @@ const projectSchema = new Schema<IProject>(
         message: 'Deadline must be after start date',
       },
     },
+    inviteCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      uppercase: true,
+      trim: true,
+    },
   },
   {
     timestamps: true,
   }
 );
+
+projectSchema.pre('save', function (next) {
+  if (!this.inviteCode) {
+    this.inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+  }
+  next();
+});
 
 // Indexes
 projectSchema.index({ owner: 1 });
